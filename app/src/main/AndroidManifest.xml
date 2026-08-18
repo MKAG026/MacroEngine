@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- SMS lock -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <!-- Incoming-call lock: required to be eligible as / act as the default
+         phone app (RoleManager.ROLE_DIALER) and to place outgoing calls. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Resolves incoming numbers to a saved contact name on the call screen. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.MacroEngine"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Minimal outgoing-call screen. Required for default-dialer role
+             eligibility: Android won't let an app become the default phone
+             app unless it can also handle ACTION_DIAL. -->
+        <activity
+            android:name=".dialer.DialerActivity"
+            android:exported="true"
+            android:label="MacroEngine Dialer">
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity>
+
+        <!-- Handles the full call lifecycle: locked ring, revealed ring with
+             answer/decline, and the active call itself (mute/speaker/end).
+             singleTask so a second ring while one is already showing doesn't
+             stack duplicate screens. -->
+        <activity
+            android:name=".dialer.CallActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true" />
+
+        <!-- The InCallService: once this app holds the default-dialer role,
+             Android routes all call UI responsibility here instead of the
+             system dialer. -->
+        <service
+            android:name=".dialer.LockingInCallService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data
+                android:name="android.telecom.IN_CALL_SERVICE_UI"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
+
+        <!-- SMS_RECEIVED is one of the few implicit broadcasts still allowed
+             to be declared in the manifest (not affected by Android 8+'s
+             background-broadcast restrictions). -->
+        <receiver
+            android:name=".triggers.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Device Admin: the only way a normal app is allowed to force-lock
+             the screen. User must explicitly activate this in Settings ->
+             Security -> Device admin apps, deliberately unskippable, same
+             category as Accessibility Service. -->
+        <receiver
+            android:name=".admin.LockDeviceAdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin_receiver" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>
